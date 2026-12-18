@@ -1,0 +1,49 @@
+name: Build unsigned IPAs (for Sideloadly on Windows)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pick the newest Xcode (needs 27+)
+        run: |
+          ls -d /Applications/Xcode*.app
+          XC=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$XC" ]; then echo "No Xcode 27 on this runner image"; exit 1; fi
+          sudo xcode-select -s "$XC/Contents/Developer"
+          xcodebuild -version
+
+      - name: Tools
+        run: brew install xcodegen
+
+      - name: Runner IPA (vendor/iCTRL, unsigned)
+        working-directory: vendor/iCTRL
+        run: |
+          make ipa UNSIGNED=1
+          ls -la release
+
+      - name: Stardive IPA (Debug, unsigned)
+        run: |
+          printf 'DEVELOPMENT_TEAM =\nSTARDIVE_BUNDLE_PREFIX = com.stardive.local\n' > Config/Local.xcconfig
+          xcodegen generate
+          xcodebuild -project Stardive.xcodeproj -scheme Stardive -configuration Debug \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/dd \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          APP=$(ls -d build/dd/Build/Products/Debug-iphoneos/Stardive.app)
+          mkdir -p out/Payload && cp -R "$APP" out/Payload/
+          (cd out && zip -qry ../Stardive.ipa Payload)
+          ls -la Stardive.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ipas
+          path: |
+            vendor/iCTRL/release/*.ipa
+            Stardive.ipa
