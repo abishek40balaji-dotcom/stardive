@@ -56,6 +56,19 @@ extension ChatCompletionsActionModel {
         ))
     }
 
+    /// A free (`:free`) vision model on OpenRouter: no per-request charge, but rate-limited
+    /// and slower than the paid presets, so the timeout is generous.
+    public static func openRouterFree(apiKey: String, model: String) -> ChatCompletionsActionModel {
+        ChatCompletionsActionModel(Configuration(
+            endpoint: openRouter,
+            apiKey: apiKey,
+            model: model,
+            name: model,
+            extraBody: ["max_tokens": 2000, "usage": ["include": true]],
+            timeout: 45
+        ))
+    }
+
     /// openai/gpt-6.1-terra on OpenAI's priority tier through OpenRouter: accurate, about 1.1 s
     /// to its first action. Falls back to OpenAI's ordinary tier when the priority one is down.
     public static func terraFast(apiKey: String) -> ChatCompletionsActionModel {
